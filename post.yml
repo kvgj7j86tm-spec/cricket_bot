@@ -1,0 +1,36 @@
+name: Cricket bot
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # every 30 minutes
+  workflow_dispatch:          # adds a "Run workflow" button
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cricket-bot
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CRICKET_API_KEY: ${{ secrets.CRICKET_API_KEY }}
+        run: python3 bot.py
+      - name: Remember what was posted
+        if: always()
+        run: |
+          [ -f state.json ] || exit 0
+          git config user.name "cricket-bot"
+          git config user.email "cricket-bot@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update state"
+          git pull --rebase
+          git push
